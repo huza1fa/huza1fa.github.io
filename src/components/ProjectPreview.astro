@@ -5,16 +5,30 @@ const { entry, index = 0 } = Astro.props;
 const { title, description, status, technologies, placeholder } = entry.data;
 const variant = entry.id === 'wardstone' ? 'agent' : entry.id === 'taildoc' ? 'terminal' : 'compliance';
 ---
-<article class="project-preview">
+<article class="project-preview" data-project-scene={['wardstone', 'taildoc', 'auditlift'].includes(entry.id) ? entry.id : undefined}>
  <a class:list={['project-art', variant]} href={`/lab/${entry.id}/`} tabindex="-1" aria-hidden="true">
   <div class="art-label mono"><span>Experiment {String(index + 1).padStart(2, '0')}</span><span>↗</span></div>
+  <canvas></canvas><p class="scene-note" data-scene-note></p>
   {variant === 'agent' && <div class="agent-diagram"><div class="flow-start">Incoming work <span>↓</span></div><div class="agent-core"><svg width="22" height="24" viewBox="0 0 24 26" fill="none"><path d="m12 2 9 5v12l-9 5-9-5V7Z" stroke="currentColor"/><path d="m3 7 9 6 9-6M12 13v11" stroke="currentColor"/></svg><span>Wardstone runtime</span><span class="node-light"></span></div><div class="agent-branches"><span>Investigate</span><span>Policy check</span><span>Act & verify</span></div><p>Reason freely. Act deliberately.</p></div>}
   {variant === 'terminal' && <div class="terminal-window"><div class="terminal-bar"><span>● ● ●</span><span>taildoc — zsh</span></div><div class="terminal-body"><p><b>~</b> taildoc explain access</p><p class="terminal-muted">Tracing effective policy…</p><p><span class="terminal-green">✓</span> source → group:engineering</p><p><span class="terminal-green">✓</span> grant → tag:production</p><p><span class="terminal-green">✓</span> tcp:443 <span class="terminal-green">allowed</span></p><p class="terminal-muted last-line">Evidence, not a mystery score.<span class="cursor">▍</span></p></div></div>}
   {variant === 'compliance' && <div class="compliance-diagram"><div class="compliance-ring"><svg viewBox="0 0 150 150" fill="none"><circle cx="75" cy="75" r="62" stroke="currentColor" opacity="0.12" stroke-width="1"/><circle cx="75" cy="75" r="49" stroke="currentColor" opacity="0.2" stroke-width="9"/><circle cx="75" cy="75" r="49" stroke="currentColor" stroke-width="9" stroke-dasharray="235 308" transform="rotate(-90 75 75)"/><path d="m58 75 12 12 24-26" stroke="currentColor" stroke-width="2"/></svg></div><div class="frameworks"><span><i>✓</i> SOC 2</span><span><i>✓</i> ISO 27001</span><span><i>✓</i> PCI-DSS</span><small>Evidence → confidence</small></div></div>}
  </a>
  <div class="project-copy"><div class="project-top"><span class="meta">{variant === 'agent' ? 'Operational AI' : variant === 'terminal' ? 'Network observability' : 'Security readiness'}</span><span class="status"><i></i>{placeholder ? 'placeholder' : status}</span></div><h3><a href={`/lab/${entry.id}/`}>{title}<span aria-hidden="true">↗</span></a></h3><p>{description}</p><div class="project-tags">{technologies.slice(0, 4).map((technology) => <span>{technology}</span>)}</div></div>
 </article>
+<script>
+ import { whenNear } from '../scripts/near';
+ for (const card of document.querySelectorAll<HTMLElement>('[data-project-scene]')) {
+  whenNear(card, async () => {
+   const { createProjectScene } = await import('../scripts/project-scenes');
+   await createProjectScene(card.dataset.projectScene!, card.querySelector('canvas')!, card, card.querySelector<HTMLElement>('[data-scene-note]')!);
+  });
+ }
+</script>
 <style>
+/* The CSS artwork shows until the 3D scene is ready, and stays if WebGL is unavailable. */
+.project-art { position: relative; }.project-art canvas, .scene-note { position: absolute; opacity: 0; transition: opacity 400ms; }.project-art canvas { inset: 0; width: 100%; height: 100%; }
+.scene-note { right: 1.1rem; bottom: 0.8rem; left: 1.1rem; margin: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
+.has-scene .project-art canvas, .has-scene .scene-note { opacity: 1; }.has-scene :is(.agent-diagram, .terminal-window, .compliance-diagram) { visibility: hidden; }
 .project-preview { min-width: 0; border: 1px solid var(--rule); background: var(--card); transition: border-color 200ms, transform 200ms; }
 .project-preview:hover { border-color: var(--faint); transform: translateY(-4px); }
 .project-art { display: flex; flex-direction: column; height: 15rem; padding: 1rem 1.1rem; background-color: var(--surface); background-image: radial-gradient(var(--rule) 0.8px, transparent 0.8px); background-size: 15px 15px; text-decoration: none; border-bottom: 1px solid var(--rule); overflow: hidden; }

@@ -1,0 +1,73 @@
+---
+import { CONSTELLATIONS } from '../scripts/constellation-data';
+const first = CONSTELLATIONS[0];
+---
+<figure class="constellations" data-constellations hidden>
+ <div class="picker" role="group" aria-label="Constellation">{CONSTELLATIONS.map(({ id, name, note }) => <button type="button" aria-pressed={String(id === first.id)} data-constellation={id} data-note={note}>{name}</button>)}</div>
+ <div class="sky" aria-hidden="true"><canvas></canvas><div data-labels></div></div>
+ <figcaption>
+  <p><strong>Constellations are only flat from here.</strong> <span aria-live="polite" data-star-note>{first.note}</span> <a href="https://github.com/astronexus/HYG-Database" target="_blank" rel="noopener noreferrer">Star data from HYG</a></p>
+  <div class="controls"><label for="sky-turn">Leave Earth and look from the side</label><input id="sky-turn" type="range" min="0" max="90" step="1" value="0" /><button type="button" data-home disabled>Back to Earth</button></div>
+ </figcaption>
+</figure>
+<script>
+ import { whenNear } from '../scripts/near';
+
+ const root = document.querySelector<HTMLElement>('[data-constellations]');
+ async function start(root: HTMLElement) {
+  const range = root.querySelector('input')!;
+  const home = root.querySelector<HTMLButtonElement>('[data-home]')!;
+  const note = root.querySelector('[data-star-note]')!;
+  const sky = root.querySelector('.sky')!;
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-constellation]')];
+  const [{ createConstellations, QUARTER }, { CONSTELLATIONS }] = await Promise.all([import('../scripts/constellations'), import('../scripts/constellation-data')]);
+
+  const label = () => {
+   const degrees = Number(range.value);
+   home.disabled = degrees === 0;
+   range.setAttribute('aria-valuetext', degrees === 0 ? 'From Earth' : degrees === 90 ? 'From the side' : `${degrees} degrees around`);
+  };
+  const scene = await createConstellations({
+   canvas: root.querySelector('canvas')!,
+   labels: root.querySelector<HTMLElement>('[data-labels]')!,
+   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+   onTurn(turn) { range.value = String(Math.round((turn / QUARTER) * 90)); label(); },
+   onContextLost: () => { root.hidden = true; },
+  });
+  scene.show(CONSTELLATIONS[0]);
+  scene.start();
+  range.addEventListener('input', () => { scene.setTurn((Number(range.value) / 90) * QUARTER); label(); });
+  home.addEventListener('click', () => { range.value = '0'; scene.setTurn(0); range.focus(); label(); });
+  for (const button of buttons) button.addEventListener('click', () => {
+   for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+   note.textContent = button.dataset.note!;
+   scene.show(CONSTELLATIONS.find(({ id }) => id === button.dataset.constellation)!);
+  });
+  label();
+  root.classList.add('is-live');
+  const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { seen.disconnect(); scene.nudge(); } }, { threshold: 0.6 });
+  seen.observe(sky);
+ }
+ if (root && window.WebGL2RenderingContext) {
+  root.hidden = false; // reserves its space before the scene loads
+  whenNear(root, () => start(root).catch((error) => { root.hidden = true; throw error; }));
+ }
+</script>
+<style>
+.constellations { margin: 0 0 clamp(4rem, 8vw, 7rem); }
+button { min-height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.picker { display: flex; flex-wrap: wrap; column-gap: 2rem; border-bottom: 1px solid var(--rule); }
+.picker button { margin-bottom: -1px; border-bottom: 1px solid transparent; color: var(--muted); font-family: var(--font-display); font-size: 1rem; }.picker button:hover { color: var(--accent-ink); }.picker button[aria-pressed='true'] { border-color: var(--accent); color: var(--ink); }
+.sky { position: relative; height: clamp(24rem, 46vw, 36rem); overflow: hidden; opacity: 0; transition: opacity 500ms; }.is-live .sky { opacity: 1; }
+canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }canvas:active { cursor: grabbing; }
+.sky :global(.star-label) { position: absolute; top: 0; left: 0; color: var(--ink); font-family: var(--font-display); font-size: 0.85rem; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+.sky :global(.star-label b) { display: inline-block; font-weight: 400; }
+.sky :global(.star-label small) { display: block; color: var(--muted); font-size: 0.78rem; opacity: var(--away, 0); }
+.sky :global(.is-earth) { color: var(--green); }
+figcaption { display: flex; align-items: start; justify-content: space-between; gap: 1.5rem 4rem; padding: 1.1rem 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.92rem; line-height: 1.55; }
+figcaption p { max-width: 54ch; min-height: 5em; margin: 0; }figcaption strong { display: block; margin-bottom: 0.2rem; color: var(--ink); font-family: var(--font-display); font-size: 1.15rem; font-weight: 400; }
+.controls { display: grid; grid-template-columns: minmax(10rem, 17rem) auto; align-items: center; column-gap: 1.25rem; flex-shrink: 0; }.controls label { grid-column: 1 / -1; }
+input { width: 100%; height: 2.75rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.controls button { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }.controls button:hover { color: var(--accent-ink); }.controls button:disabled { color: var(--faint); text-decoration: none; cursor: default; }
+@media (max-width: 850px) { figcaption { flex-direction: column; align-items: stretch; } .controls { grid-template-columns: 1fr auto; } }
+</style>
